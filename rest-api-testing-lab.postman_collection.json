@@ -1,0 +1,693 @@
+{
+  "info": {
+    "_postman_id": "a16c5c6a-afe0-4080-aed8-825c3f90f9b3",
+    "name": "REST API Testing & Troubleshooting Lab",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "60352615",
+    "_collection_link": "https://go.postman.co/collection/60352615-a16c5c6a-afe0-4080-aed8-825c3f90f9b3?source=collection_link",
+    "description": "# REST API Testing & Troubleshooting Lab\n\n## Purpose\nA structured REST API testing and troubleshooting lab designed to validate CRUD operations, error handling, HTTP method behavior (`PUT` vs. `PATCH`), token-based authentication flows, and query parameter filtering.\n\n## API Used\n- **DummyJSON API** (`https://dummyjson.com`)\n\n## How to Configure and Run\n1. Import this collection (`REST API Testing & Troubleshooting Lab.postman_collection.json`) into Postman.\n2. No external environment file is required—all necessary variables (`baseUrl`, `accessToken`, `refreshToken`, and `requestTimestamp`) are defined at the collection level, with `baseUrl` pre-configured to `https://dummyjson.com`.\n3. Open the **Collection Runner** (or run requests sequentially from top to bottom) so that **Login** populates `accessToken` and `refreshToken` before **Get Authenticated User** and **Refresh Token** execute.\n\n## Main Testing Areas Covered\n- **01 - Products:** Pagination and schema validation (`GET`), 404 error handling for missing resources (`GET`), resource creation (`POST`), full vs. partial updates (`PUT` and `PATCH`), deletion responses (`DELETE`), and malformed JSON payload rejection (`400 Bad Request`).\n- **02 - Authentication:** Credential login (`POST`), dynamic collection variable token storage, bearer-authenticated user profile retrieval (`GET`), invalid/expired token rejection (`401 Unauthorized`), and token refresh (`POST`).\n- **03 - Users:** Role-based user filtering and field projection (`select`) query parameters (`GET`).\n\n> **Note:** DummyJSON is a public demo/mock API. Write operations (`POST`, `PUT`, `PATCH`, `DELETE`) simulate resource changes and return realistic responses, but changes are not persisted in a real backend database."
+  },
+  "item": [
+    {
+      "name": "01 - Products",
+      "item": [
+        {
+          "name": "01 - Get Products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains products\", function () {",
+                  "    const data = pm.response.json();",
+                  "",
+                  "    pm.expect(data).to.have.property(\"products\");",
+                  "    pm.expect(data.products).to.be.an(\"array\");",
+                  "    pm.expect(data.products.length).to.be.above(0);",
+                  "});",
+                  "",
+                  "pm.test(\"Pagination parameters are correct\", function () {",
+                  "    const data = pm.response.json();",
+                  "",
+                  "    pm.expect(data.limit).to.eql(10);",
+                  "    pm.expect(data.skip).to.eql(0);",
+                  "});",
+                  "",
+                  "pm.test(\"Products contain required fields\", function () {",
+                  "    const data = pm.response.json();",
+                  "",
+                  "    data.products.forEach(product => {",
+                  "        pm.expect(product).to.have.property(\"id\");",
+                  "        pm.expect(product).to.have.property(\"title\");",
+                  "        pm.expect(product).to.have.property(\"price\");",
+                  "    });",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?limit=10&skip=0&timestamp={{requestTimestamp}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "timestamp",
+                  "value": "{{requestTimestamp}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Get Nonexistent Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {\n    pm.response.to.have.status(404);\n});\n\npm.test(\"Error response contains a message\", function () {\n    const data = pm.response.json();\n\n    pm.expect(data).to.have.property(\"message\");\n    pm.expect(data.message).to.be.a(\"string\");\n    pm.expect(data.message).to.not.be.empty;\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "999999"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Create Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Product has an assigned ID\", function () {",
+                  "    const data = pm.response.json();",
+                  "",
+                  "    pm.expect(data).to.have.property(\"id\");",
+                  "    pm.expect(data.id).to.be.a(\"number\");",
+                  "});",
+                  "",
+                  "pm.test(\"Returned product matches submitted data\", function () {",
+                  "    const data = pm.response.json();",
+                  "",
+                  "    pm.expect(data.title).to.eql(\"API Troubleshooting Lab Product\");",
+                  "    pm.expect(data.price).to.eql(49.99);",
+                  "    pm.expect(data.category).to.eql(\"test\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disabledSystemHeaders": {}
+          },
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"API Troubleshooting Lab Product\",\n  \"price\": 49.99,\n  \"category\": \"test\",\n  \"description\": \"Created at {{requestTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/products/add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "add"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Update Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\npm.test(\"Response is valid JSON\", function () {\n    pm.response.to.be.json;\n});\n\npm.test(\"Product ID is correct\", function () {\n    const data = pm.response.json();\n\n    pm.expect(data.id).to.eql(1);\n});\n\npm.test(\"Updated fields match submitted values\", function () {\n    const data = pm.response.json();\n\n    pm.expect(data.title).to.eql(\"Updated Product - API Testing Lab\");\n    pm.expect(data.price).to.eql(29.99);\n    pm.expect(data.description).to.eql(\n        \"Product updated using a PUT request in Postman.\"\n    );\n});\n\npm.test(\"Existing product fields are present\", function () {\n    const data = pm.response.json();\n\n    pm.expect(data).to.have.property(\"stock\");\n    pm.expect(data).to.have.property(\"category\");\n    pm.expect(data).to.have.property(\"brand\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"title\": \"Updated Product - API Testing Lab\",\n    \"price\": 29.99,\n    \"description\": \"Product updated using a PUT request in Postman.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/products/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Delete Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\npm.test(\"Response is valid JSON\", function () {\n    pm.response.to.be.json;\n});\n\npm.test(\"Deleted product ID is correct\", function () {\n    const data = pm.response.json();\n\n    pm.expect(data.id).to.eql(1);\n});\n\npm.test(\"Product is marked as deleted\", function () {\n    const data = pm.response.json();\n\n    pm.expect(data.isDeleted).to.eql(true);\n});\n\npm.test(\"Deletion timestamp is present\", function () {\n    const data = pm.response.json();\n\n    pm.expect(data).to.have.property(\"deletedOn\");\n    pm.expect(data.deletedOn).to.be.a(\"string\");\n    pm.expect(data.deletedOn).to.not.be.empty;\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Create Product (Malformed JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"API rejects malformed JSON\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"Response indicates a JSON parsing error\", function () {",
+                  "    pm.expect(response.message).to.include(\"JSON\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disabledSystemHeaders": {}
+          },
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"title\": \"Broken Product\",\n    \"price\": 49.99,\n    \"category\": \"test\",\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/products/add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "add"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Partial Update Product (Experiment 1 - PATCH)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"PATCH returns a successful response\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"PATCH returns the expected title\", function () {",
+                  "    pm.expect(response.title).to.eql(\"PATCH Test - Updated Title\");",
+                  "});",
+                  "",
+                  "pm.test(\"PATCH preserves the product ID\", function () {",
+                  "    pm.expect(response.id).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"PATCH Test - Updated Title\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/products/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08 - Update Product Title (Experiment 2 - PUT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"PUT updates the title\", function () {",
+                  "    pm.expect(response.title).to.eql(\"PUT Test - Updated Title\");",
+                  "});",
+                  "",
+                  "pm.test(\"PUT preserves existing product fields\", function () {",
+                  "    pm.expect(response).to.have.property(\"brand\");",
+                  "    pm.expect(response).to.have.property(\"category\");",
+                  "    pm.expect(response).to.have.property(\"stock\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"PUT Test - Updated Title\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/products/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Authentication",
+      "item": [
+        {
+          "name": "09 - Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Login successful\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Access token received\", function () {",
+                  "    pm.expect(response.accessToken).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "",
+                  "pm.test(\"Refresh token received\", function () {",
+                  "    pm.expect(response.refreshToken).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set(\"accessToken\", response.accessToken);",
+                  "pm.collectionVariables.set(\"refreshToken\", response.refreshToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"emilys\",\n    \"password\": \"emilyspass\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10 - Get Authenticated User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const jsonData = pm.response.json();",
+                  "",
+                  "pm.test(\"API returns 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Authenticated user is Emily\", function () {",
+                  "    pm.expect(jsonData.username).to.eql(\"emilys\");",
+                  "    pm.expect(jsonData.firstName).to.eql(\"Emily\");",
+                  "});",
+                  "",
+                  "pm.test(\"User has a valid ID\", function () {",
+                  "    pm.expect(jsonData.id).to.be.a(\"number\");",
+                  "});",
+                  "",
+                  "pm.test(\"User lives in Phoenix\", function () {",
+                  "    pm.expect(jsonData.address.city).to.eql(\"Phoenix\");",
+                  "    pm.expect(jsonData.address.city).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "11 - Get User Without Authentication",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"API returns 401 Unauthorized\", function () {\n    pm.response.to.have.status(401);\n});\n\npm.test(\"Error response is valid JSON\", function () {\n    pm.response.to.be.json;\n});\n\npm.test(\"API explains invalid authentication\", function () {\n    const response = pm.response.json();\n\n    pm.expect(response.message).to.include(\"Invalid/Expired Token\");\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "this-is-not-a-real-token",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "12 - Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Refresh successful\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"New access token received\", function () {",
+                  "    pm.expect(response.accessToken).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "",
+                  "pm.test(\"New refresh token received\", function () {",
+                  "    pm.expect(response.refreshToken).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set(\"accessToken\", response.accessToken);",
+                  "    pm.collectionVariables.set(\"refreshToken\", response.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\",\n  \"expiresInMins\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Users",
+      "item": [
+        {
+          "name": "13 - Get Users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {\n    pm.response.to.have.status(200);\n});\n\npm.test(\"Every returned user has the admin role\", function () {\n    const data = pm.response.json();\n\n    pm.expect(data.users.length).to.be.greaterThan(0);\n\n    data.users.forEach(user => {\n        pm.expect(user.role).to.eql(\"admin\");\n    });\n});\n\npm.test(\"Only the requested fields are returned\", function () {\n    const data = pm.response.json();\n\n    data.users.forEach(user => {\n        pm.expect(user).to.have.all.keys(\"id\", \"username\", \"role\");\n    });\n});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/filter?key=role&value=admin&select=id,username,role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "filter"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "role"
+                },
+                {
+                  "key": "value",
+                  "value": "admin"
+                },
+                {
+                  "key": "select",
+                  "value": "id,username,role"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "exec": [
+          "const timestamp = new Date().toISOString();",
+          "",
+          "pm.collectionVariables.set(\"requestTimestamp\", timestamp);",
+          "",
+          "console.log(\"Collection timestamp:\", timestamp);"
+        ],
+        "type": "text/javascript"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://dummyjson.com",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "requestTimestamp",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
